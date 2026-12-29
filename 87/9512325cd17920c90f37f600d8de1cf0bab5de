@@ -1,0 +1,78 @@
+app/src/main/res/values/strings.xml
+  s_cab78dbacc995f::t_1742a78c784cb6 133,147,153-155
+  s_cab78dbacc995f::t_04c345d2f70648 151
+  s_cab78dbacc995f::t_9ec322ea442399 134-146,148-150
+  s_cab78dbacc995f::t_ea43fb9fae8a5d 152
+README.md
+  s_cab78dbacc995f::t_d51bec37789fc6 105,114,116,126,140
+  s_cab78dbacc995f::t_2e318871078c5e 144
+  s_cab78dbacc995f::t_2ddcacd260ad16 130-134
+  s_cab78dbacc995f::t_ad557f0394a9a4 111-113,115,117-125,127-128
+  s_2a4dd6facb9ee2::t_ea71d3097d6838 108,110,146,164
+  s_cab78dbacc995f::t_7589f438434754 129,165
+app/src/test/java/dev/lprakashv/cleanwall/BrightnessScheduleTest.kt
+  s_cab78dbacc995f::t_6bf99dd094243e 1-44,54
+  s_cab78dbacc995f::t_1742a78c784cb6 45-53
+app/src/main/java/dev/lprakashv/cleanwall/AndroidActivityTime.kt
+  s_2a4dd6facb9ee2::t_a41405113c6dd1 9-10,14-15,18-20,33-36,38,40-41,43-46,48-49,51,62-75,81-92
+app/src/main/AndroidManifest.xml
+  s_cab78dbacc995f::t_78e686546465c1 6-8,23-30
+app/src/main/java/dev/lprakashv/cleanwall/HomeWallpaper.kt
+  s_2a4dd6facb9ee2::t_a41405113c6dd1 108-109
+app/src/test/java/dev/lprakashv/cleanwall/ContinueWatchingTest.kt
+  s_cab78dbacc995f::t_9ec322ea442399 48,54,57-61
+  s_cab78dbacc995f::t_2e318871078c5e 46-47,49-51
+CONTRIBUTING.md
+  s_2a4dd6facb9ee2::t_ea71d3097d6838 23-24
+  s_cab78dbacc995f::t_84572aea2e2272 25
+app/src/main/java/dev/lprakashv/cleanwall/ContinueWatching.kt
+  s_cab78dbacc995f::t_9ec322ea442399 52,82
+  s_2a4dd6facb9ee2::t_a41405113c6dd1 41
+  s_cab78dbacc995f::t_2e318871078c5e 53-55
+app/src/main/java/dev/lprakashv/cleanwall/TvBrightness.kt
+  s_cab78dbacc995f::t_78e686546465c1 89
+  s_cab78dbacc995f::t_db0a7610ec36fd 1-88,90-99
+app/src/main/java/dev/lprakashv/cleanwall/MainActivity.kt
+  s_cab78dbacc995f::t_be185d3dd8d3a2 1513-1515,1518-1520,1524,1641-1643,1684
+  s_2a4dd6facb9ee2::t_a41405113c6dd1 993,1363-1376,1432,1434,1446-1447
+  s_cab78dbacc995f::t_ea43fb9fae8a5d 19,1489,1493-1494,1609,1615
+  s_cab78dbacc995f::t_510ad42c1a0997 1469-1475,1478-1479,1482-1483,1486-1488,1490-1492,1502-1506,1511-1512,1516-1517,1521-1522,1525-1537,1560-1563,1571-1572,1574,1576-1577,1579-1591,1593-1594,1597-1604,1610-1614,1616-1627,1675,1677-1683,1685-1686,1689,1691-1695
+  s_cab78dbacc995f::t_04c345d2f70648 1628-1633
+  s_cab78dbacc995f::t_9ec322ea442399 1497,1558,1564
+  s_cab78dbacc995f::t_78e686546465c1 48-49,79,180,1495-1496,1499-1501,1523,1539-1540,1542-1547,1549-1557,1559,1565-1570,1573,1575,1578,1592,1595-1596,1605-1608
+  s_cab78dbacc995f::t_1742a78c784cb6 1498,1507-1510,1548
+app/src/test/java/dev/lprakashv/cleanwall/ForegroundTimeTest.kt
+  s_2a4dd6facb9ee2::t_ea71d3097d6838 72-101
+app/src/main/java/dev/lprakashv/cleanwall/HomeSheet.kt
+  s_cab78dbacc995f::t_1742a78c784cb6 86-87
+  s_cab78dbacc995f::t_c0e5666e88c5a6 12-13,33-36,38-39,107-120,142,207-208,212-217,224-231,233-243
+  s_cab78dbacc995f::t_be185d3dd8d3a2 37,218-223
+  s_cab78dbacc995f::t_d51bec37789fc6 232
+app/src/main/java/dev/lprakashv/cleanwall/BrightnessSchedule.kt
+  s_cab78dbacc995f::t_db0a7610ec36fd 1-32,39
+  s_cab78dbacc995f::t_1742a78c784cb6 33-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "879512325cd17920c90f37f600d8de1cf0bab5de",
+  "prompts": {},
+  "sessions": {
+    "s_2a4dd6facb9ee2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c2a6-9f57-7e21-b44d-094a8f7377e3",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Lalit Vatsal <lprakashv@gmail.com>"
+    },
+    "s_cab78dbacc995f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b379-a308-7ed1-acff-167aa15100b1",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Lalit Vatsal <lprakashv@gmail.com>"
+    }
+  }
+}
