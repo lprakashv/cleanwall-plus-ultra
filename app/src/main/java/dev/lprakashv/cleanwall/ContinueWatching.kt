@@ -38,7 +38,7 @@ internal object ContinueWatching {
             }
             if (intent.selector != null || intent.`package`?.let { it != appId } == true ||
                 intent.component?.let { it.packageName != appId } == true) return null
-            return intent.setPackage(appId).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return intent.setPackage(appId).setFlags(0)
         }
     }
 
@@ -49,7 +49,10 @@ internal object ContinueWatching {
             if (entry.appId !in apps || (sources != null && entry.appId !in sources)) continue
             if (entry.title.isBlank() || entry.link.isBlank()) continue
             if (!entry.isNextEpisode && entry.type != WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE) continue
-            if (!entry.isNextEpisode && entry.duration > 0 && entry.position.toDouble() / entry.duration >= 0.98) continue
+            if (!entry.isNextEpisode && entry.position >= 0 && entry.duration > 0) {
+                val fraction = entry.position.toDouble() / entry.duration
+                if (fraction < 0.05 || fraction > 0.90) continue
+            }
             val count = counts.getOrDefault(entry.appId, 0)
             if (count >= PER_APP_LIMIT || !keys.add(entry.key)) continue
             counts[entry.appId] = count + 1
@@ -76,7 +79,7 @@ internal object ContinueWatching {
                     yield(Entry(
                         cursor.getString(0).orEmpty(), cursor.getString(1).orEmpty(),
                         cursor.getString(2), cursor.getString(3).orEmpty(),
-                        cursor.getInt(4), cursor.getLong(5), cursor.getLong(6),
+                        cursor.getInt(4), if (cursor.isNull(5)) -1 else cursor.getLong(5), cursor.getLong(6),
                         cursor.getString(7), cursor.getString(8)
                     ))
                 }

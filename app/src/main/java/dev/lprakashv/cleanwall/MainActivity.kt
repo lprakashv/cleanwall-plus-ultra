@@ -16,6 +16,7 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -44,7 +45,8 @@ import android.widget.TextClock
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
-import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
@@ -74,6 +76,7 @@ class MainActivity : Activity() {
     }
 
     private val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
+    private val brightness by lazy { TvBrightness(applicationContext) }
     private val activityTime by lazy { AndroidActivityTime(this) }
     private var runningPackages: Set<String>? = null
     private val runningApps by lazy { RunningApps(this) { packages ->
@@ -174,6 +177,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (brightness.scheduled) brightness.sync()
         homeVisible = true
         val dateEvents = IntentFilter().apply {
             addAction(Intent.ACTION_TIME_TICK)
@@ -986,8 +990,7 @@ class MainActivity : Activity() {
             }
         }, LinearLayout.LayoutParams(0, -1, 1f))
         setOnClickListener {
-            val intent = entry.playbackIntent()
-            if (intent == null || !tryStartActivity(intent)) {
+            if (!launchPlayback(source, entry)) {
                 Toast.makeText(this@MainActivity, getString(R.string.cannot_open, entry.title), Toast.LENGTH_SHORT).show()
             }
         }
@@ -1357,6 +1360,20 @@ class MainActivity : Activity() {
         .setClassName(app.id, app.activity.activityInfo.name)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
 
+    private fun launchPlayback(app: App, entry: ContinueWatching.Entry): Boolean {
+        val playback = entry.playbackIntent() ?: return false
+        if (playback.resolveActivity(packageManager) == null) return false
+        return try {
+            // Open the title above the app's normal TV entry point, including on a cold start.
+            startActivities(arrayOf(launchIntent(app), playback))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     private fun tryStartActivity(intent: Intent): Boolean = try {
         startActivity(intent)
         true
@@ -1386,11 +1403,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun recentDays(): List<LocalDate> {
-        val today = LocalDate.now()
-        return (6L downTo 0L).map(today::minusDays)
-    }
-
     private fun usageApps(counts: Map<String, Long>): List<UsagePanel.AppCount> =
         counts.entries.sortedByDescending { it.value }.map { (id, millis) ->
             val app = apps.firstOrNull { it.id == id }
@@ -1416,11 +1428,10 @@ class MainActivity : Activity() {
     private fun showActivity() {
         if (!widgets.uses(WidgetSource.Device.ACTIVITY)) return
         val data = usage
-        val days = recentDays()
         widgets.showActivity(
-            data?.let { week -> days.map { date -> date to (week.days[date]?.values?.sum() ?: 0L) } },
+            data?.days?.map { (date, counts) -> date to counts.values.sum() },
             usageLoaded,
-            usageApps(data?.days?.get(days.last()).orEmpty()).take(2),
+            usageApps(data?.days?.values?.lastOrNull().orEmpty()).take(2),
             data?.todayBlocks.orEmpty()
         )
     }
@@ -1432,8 +1443,8 @@ class MainActivity : Activity() {
             else homeSheet(getString(R.string.app_activity)).message(getString(R.string.usage_loading))
             return
         }
-        val days = recentDays().map { date ->
-            UsagePanel.Day(date, usageApps(data.days[date].orEmpty()))
+        val days = data.days.map { (date, counts) ->
+            UsagePanel.Day(date, usageApps(counts))
         }
         UsagePanel(this, days, motion, homeTheme).show()
     }
@@ -1455,35 +1466,171 @@ class MainActivity : Activity() {
 
     private fun showSettings(focus: Int = 0) {
         val hiddenCount = orderedApps().count { it.id in hiddenIds() }
-        val options = listOf(
-            HomeSheet.Choice(getString(R.string.hidden_apps), hiddenCount.toString()),
-            HomeSheet.Choice(getString(R.string.background_setting), getString(wallpaper.source.label)),
-            HomeSheet.Choice(getString(R.string.glass_setting), glassOptions()[glassIndex()]),
+        val options = listOf<Pair<HomeSheet.Choice, () -> Unit>>(
+            HomeSheet.Choice(getString(R.string.display_settings)) to { showDisplaySettings() },
+            HomeSheet.Choice(getString(R.string.sound_controls)) to { showSoundSettings() },
+            HomeSheet.Choice(getString(R.string.continue_watching), visibilitySetting(continueVisible)) to { showContinueSettings() },
+            HomeSheet.Choice(getString(R.string.widgets_settings)) to { showWidgetManager() },
+            HomeSheet.Choice(getString(R.string.background_setting), getString(wallpaper.source.label)) to { showWallpaperSettings() },
+            HomeSheet.Choice(getString(R.string.glass_setting), glassOptions()[glassIndex()]) to { selectGlass() },
             HomeSheet.Choice(getString(R.string.motion_setting), getString(
                 if (motion) R.string.motion_normal else R.string.motion_reduced
-            )),
-            HomeSheet.Choice(getString(R.string.widgets_settings)),
-            HomeSheet.Choice(getString(R.string.continue_watching), visibilitySetting(continueVisible)),
+            )) to { selectMotion() },
+            HomeSheet.Choice(getString(R.string.hidden_apps), hiddenCount.toString()) to { showHiddenApps() },
             HomeSheet.Choice(getString(R.string.running_apps), getString(
                 if (runningPackages == null) R.string.running_apps_unavailable else R.string.running_apps_connected
-            )),
-            HomeSheet.Choice(getString(R.string.android_settings))
-        )
-        homeSheet(getString(R.string.settings), ::showSettings).items(options, focus = focus) { choice ->
-            when (choice) {
-                0 -> showHiddenApps()
-                1 -> showWallpaperSettings()
-                2 -> selectGlass()
-                3 -> selectMotion()
-                4 -> showWidgetManager()
-                5 -> showContinueSettings()
-                6 -> if (!runningApps.requestAccess()) {
+            )) to {
+                if (!runningApps.requestAccess()) {
                     homeSheet(getString(R.string.running_apps)).message(getString(R.string.running_apps_setup))
                 }
-                7 -> if (!tryStartActivity(Intent(Settings.ACTION_SETTINGS))) {
-                    Toast.makeText(this, getString(R.string.cannot_open, getString(R.string.android_settings)), Toast.LENGTH_SHORT).show()
-                }
+            },
+            HomeSheet.Choice(getString(R.string.android_settings)) to {
+                openSystemSettings(Settings.ACTION_SETTINGS, R.string.android_settings)
             }
+        )
+        homeSheet(getString(R.string.settings), ::showSettings).items(options.map { it.first }, focus = focus) { index ->
+            options[index].second()
+        }
+    }
+
+    private fun showDisplaySettings(focus: Int = 0) {
+        val settingsSheet = sheetParent
+        val sheet = homeSheet(getString(R.string.display_settings), ::showDisplaySettings)
+        val options = buildList<Pair<HomeSheet.Choice, () -> Unit>> {
+            if (brightness.canWrite) {
+                add(HomeSheet.Choice(
+                    getString(R.string.brightness_level), brightnessLabel(brightness.percent)
+                ) { direction ->
+                    val wasScheduled = brightness.scheduled
+                    val level = BrightnessSchedule.stepPercent(brightness.percent ?: 40, direction)
+                    if (!brightness.setManual(level)) showBrightnessFailure()
+                    if (wasScheduled && !brightness.scheduled) {
+                        sheet.dismiss()
+                        refreshDisplaySettings(settingsSheet, 0)
+                    }
+                    brightnessLabel(brightness.percent)
+                } to {})
+                add(HomeSheet.Choice(
+                    getString(R.string.brightness_theatre), brightnessLabel(BrightnessSchedule.THEATRE), opensMenu = false
+                ) to {
+                    applyManualBrightness(BrightnessSchedule.THEATRE, 1, settingsSheet)
+                })
+                add(HomeSheet.Choice(
+                    getString(R.string.brightness_bright_room), brightnessLabel(BrightnessSchedule.BRIGHT_ROOM), opensMenu = false
+                ) to {
+                    applyManualBrightness(BrightnessSchedule.BRIGHT_ROOM, 2, settingsSheet)
+                })
+                add(HomeSheet.Choice(
+                    getString(R.string.brightness_schedule), visibilitySetting(brightness.scheduled), opensMenu = false
+                ) to {
+                    if (!brightness.setScheduled(!brightness.scheduled)) showBrightnessFailure()
+                    refreshDisplaySettings(settingsSheet, 3)
+                })
+                val titles = listOf(
+                    R.string.brightness_morning, R.string.brightness_day,
+                    R.string.brightness_evening, R.string.brightness_night
+                )
+                brightness.blocks.forEachIndexed { index, block ->
+                    val title = getString(titles[index])
+                    add(HomeSheet.Choice(title, getString(
+                        R.string.brightness_block_detail, formatBrightnessTime(block.start), block.percent
+                    )) to { editBrightnessBlock(index, title) })
+                }
+            } else {
+                add(HomeSheet.Choice(getString(R.string.brightness_allow)) to { requestBrightnessAccess() })
+            }
+            add(HomeSheet.Choice(getString(R.string.picture_settings)) to {
+                if (!tryStartActivity(Intent("com.android.settings.PICTURE_SETTINGS"))) {
+                    openSystemSettings(Settings.ACTION_DISPLAY_SETTINGS, R.string.picture_settings)
+                }
+            })
+        }
+        sheet.items(options.map { it.first }, focus = focus) { options[it].second() }
+    }
+
+    private fun requestBrightnessAccess() {
+        val settings = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.fromParts("package", packageName, null))
+        if (!tryStartActivity(settings) && !tryStartActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS))) {
+            homeSheet(getString(R.string.brightness_allow)).message(getString(R.string.brightness_access_unavailable))
+        }
+    }
+
+    private fun applyManualBrightness(level: Int, focus: Int, settingsSheet: HomeSheet?) {
+        if (!brightness.setManual(level)) showBrightnessFailure()
+        refreshDisplaySettings(settingsSheet, focus)
+    }
+
+    private fun refreshDisplaySettings(settingsSheet: HomeSheet?, focus: Int) {
+        withSheetParent(settingsSheet) { showDisplaySettings(focus) }
+    }
+
+    private fun showBrightnessFailure() {
+        Toast.makeText(this, R.string.brightness_failed, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun brightnessLabel(percent: Int?): String =
+        percent?.let { getString(R.string.brightness_percent, it) } ?: getString(R.string.brightness_level_unknown)
+
+    private fun editBrightnessBlock(index: Int, title: String) {
+        val block = brightness.blocks[index]
+        val hourFormat = DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(this)) "HH" else "h a")
+        val minuteFormat = DateTimeFormatter.ofPattern("mm")
+        val options = listOf(
+            HomeSheet.Choice(getString(R.string.brightness_start_hour), block.start.format(hourFormat)) { direction ->
+                adjustBlockStart(index) { it.plusHours(direction.toLong()) }.format(hourFormat)
+            },
+            HomeSheet.Choice(getString(R.string.brightness_start_minute), block.start.format(minuteFormat)) { direction ->
+                adjustBlockStart(index) { time ->
+                    time.withMinute(Math.floorMod(time.minute + direction * 5, 60))
+                }.format(minuteFormat)
+            },
+            HomeSheet.Choice(getString(R.string.brightness_level), brightnessLabel(block.percent)) { direction ->
+                val current = brightness.blocks[index]
+                val next = BrightnessSchedule.stepPercent(current.percent, direction)
+                brightness.setBlock(index, current.copy(percent = next))
+                brightnessLabel(next)
+            }
+        )
+        homeSheet(title).items(options) {}
+    }
+
+    private fun adjustBlockStart(index: Int, step: (LocalTime) -> LocalTime): LocalTime {
+        val blocks = brightness.blocks
+        val current = blocks[index]
+        val otherStarts = blocks.filterIndexed { i, _ -> i != index }.map { it.start }.toSet()
+        var next = step(current.start)
+        while (next in otherStarts) next = step(next)
+        brightness.setBlock(index, current.copy(start = next))
+        return next
+    }
+
+    private fun formatBrightnessTime(time: LocalTime): String =
+        time.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm a"))
+
+    private fun showSoundSettings() {
+        val audio = getSystemService(AudioManager::class.java)
+        fun level() = getString(
+            R.string.volume_level, audio.getStreamVolume(AudioManager.STREAM_MUSIC),
+            audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        )
+        val options = buildList {
+            if (!audio.isVolumeFixed) {
+                add(HomeSheet.Choice(getString(R.string.volume), level()) { direction ->
+                    val adjustment = if (direction < 0) AudioManager.ADJUST_LOWER else AudioManager.ADJUST_RAISE
+                    audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, adjustment, 0)
+                    level()
+                })
+            }
+            add(HomeSheet.Choice(getString(R.string.sound_settings)))
+        }
+        homeSheet(getString(R.string.sound_controls)).items(options) {
+            openSystemSettings(Settings.ACTION_SOUND_SETTINGS, R.string.sound_settings)
+        }
+    }
+
+    private fun openSystemSettings(action: String, label: Int) {
+        if (!tryStartActivity(Intent(action))) {
+            Toast.makeText(this, getString(R.string.cannot_open, getString(label)), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1491,9 +1638,9 @@ class MainActivity : Activity() {
 
     private fun showContinueSettings(focus: Int = 0) {
         val options = buildList {
-            add(HomeSheet.Choice(getString(R.string.show_continue_watching), visibilitySetting(continueVisible)))
-            add(HomeSheet.Choice(getString(R.string.continue_home_row), visibilitySetting(continueRow)))
-            add(HomeSheet.Choice(getString(R.string.continue_by_app), visibilitySetting(continueByApp)))
+            add(HomeSheet.Choice(getString(R.string.show_continue_watching), visibilitySetting(continueVisible), opensMenu = false))
+            add(HomeSheet.Choice(getString(R.string.continue_home_row), visibilitySetting(continueRow), opensMenu = false))
+            add(HomeSheet.Choice(getString(R.string.continue_by_app), visibilitySetting(continueByApp), opensMenu = false))
             add(HomeSheet.Choice(getString(R.string.continue_sources), getString(
                 if (continueSources == null) R.string.continue_all_apps else R.string.continue_selected_apps
             )))
@@ -1525,29 +1672,27 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showContinueSources() {
-        val title = getString(R.string.continue_sources)
+    private fun showContinueSources(focusAll: Boolean = false) {
         val sources = continueSources
-        val choices = listOf(getString(R.string.continue_all_apps), getString(R.string.continue_selected_apps))
-        homeSheet(title).choices(choices, if (sources == null) 0 else 1) { choice ->
-            if (choice == 0) {
+        val candidates = watchSources()
+        val sheet = homeSheet(getString(R.string.continue_sources))
+        if (candidates.isEmpty()) {
+            sheet.message(getString(R.string.no_source_apps))
+            return
+        }
+        val selected = candidates.indices.filterTo(mutableSetOf()) { sources == null || candidates[it].id in sources }
+        val all = HomeSheet.Choice(getString(R.string.continue_all_apps), opensMenu = false)
+        sheet.checks(candidates.map { HomeSheet.Choice(it.label, icon = it.icon) }, selected, all,
+            allSelected = sources == null, focusAll = focusAll, selectAll = {
                 prefs.edit().remove(CONTINUE_SOURCES).apply()
                 showContinueWatching()
-                return@choices
+                withSheetParent(sheetParent?.parent) { showContinueSources(focusAll = true) }
             }
-            val candidates = watchSources()
-            val sheet = homeSheet(choices[1])
-            if (candidates.isEmpty()) {
-                sheet.message(getString(R.string.no_source_apps))
-            } else {
-                val selected = candidates.indices.filterTo(mutableSetOf()) { candidates[it].id in sources.orEmpty() }
-                sheet.checks(candidates.map { HomeSheet.Choice(it.label, icon = it.icon) }, selected) { index, checked ->
-                    val appId = candidates[index].id
-                    val saved = continueSources.orEmpty()
-                    prefs.edit().putStringSet(CONTINUE_SOURCES, if (checked) saved + appId else saved - appId).apply()
-                    showContinueWatching()
-                }
-            }
+        ) { index, checked ->
+            val appId = candidates[index].id
+            val saved = continueSources ?: candidates.mapTo(mutableSetOf()) { it.id }
+            prefs.edit().putStringSet(CONTINUE_SOURCES, if (checked) saved + appId else saved - appId).apply()
+            showContinueWatching()
         }
     }
 

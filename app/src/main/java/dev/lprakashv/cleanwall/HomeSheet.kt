@@ -9,6 +9,8 @@ import android.graphics.drawable.Drawable
 import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
 import android.view.Window
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -28,7 +30,13 @@ internal class HomeSheet(
     private val rebuild: ((Int) -> Unit)? = null,
     private val navigate: (HomeSheet, () -> Unit) -> Unit = { _, action -> action() }
 ) {
-    data class Choice(val title: String, val detail: String? = null, val icon: Drawable? = null)
+    data class Choice(
+        val title: String,
+        val detail: String? = null,
+        val icon: Drawable? = null,
+        val opensMenu: Boolean = true,
+        val adjust: ((Int) -> String)? = null
+    )
 
     private val dialog = Dialog(context)
     private val body = column()
@@ -75,6 +83,8 @@ internal class HomeSheet(
         items(options.map { Choice(it) }, selected, choose = choose)
     }
 
+    fun dismiss() = dialog.dismiss()
+
     fun items(options: List<Choice>, selected: Int = -1, focus: Int = selected.coerceAtLeast(0), choose: (Int) -> Unit) {
         options.forEachIndexed { index, option ->
             val row = actionRow(option, selected == index) {
@@ -94,7 +104,20 @@ internal class HomeSheet(
         show()
     }
 
-    fun checks(options: List<Choice>, selected: Set<Int>, change: (Int, Boolean) -> Unit) {
+    fun checks(
+        options: List<Choice>,
+        selected: Set<Int>,
+        all: Choice,
+        allSelected: Boolean,
+        focusAll: Boolean,
+        selectAll: () -> Unit,
+        change: (Int, Boolean) -> Unit
+    ) {
+        val allRow = actionRow(all, allSelected) {
+            dialog.dismiss()
+            navigate(this, selectAll)
+        }
+        body.addView(allRow, LinearLayout.LayoutParams(-1, dp(43)))
         val boxes = options.mapIndexed { index, option ->
             CheckBox(context).apply {
                 text = option.title
@@ -116,7 +139,7 @@ internal class HomeSheet(
         }
         boxes.forEach { body.addView(it, LinearLayout.LayoutParams(-1, dp(43))) }
         show()
-        boxes.firstOrNull()?.requestFocus()
+        (if (focusAll) allRow else boxes.firstOrNull() ?: allRow).requestFocus()
     }
 
     fun input(hint: String, submitLabel: String, submit: (String) -> Unit) {
@@ -181,18 +204,44 @@ internal class HomeSheet(
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            choice.detail?.let { detail ->
-                addView(text(detail, 13, muted).apply {
+            val detail = choice.detail?.let { value ->
+                text(value, 13, muted).apply {
                     maxWidth = dp(145)
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
-                }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+                }.also {
+                    addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+                }
             }
-            addView(text(if (selected) "✓" else "›", 18, accent).apply {
-                gravity = Gravity.END
-                importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(23), -2))
-            setOnClickListener { action() }
+            val adjust = choice.adjust
+            if (adjust == null || detail == null) {
+                val indicator = when {
+                    selected -> "✓"
+                    choice.opensMenu -> "›"
+                    else -> ""
+                }
+                addView(text(indicator, 18, accent).apply {
+                    gravity = Gravity.END
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(dp(23), -2))
+                setOnClickListener { action() }
+            } else {
+                fun display(value: String) {
+                    detail.text = context.getString(R.string.adjustable_value, value)
+                }
+                display(detail.text.toString())
+                setOnKeyListener { _, key, event ->
+                    if (key != KeyEvent.KEYCODE_DPAD_LEFT && key != KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        return@setOnKeyListener false
+                    }
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        val direction = if (key == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
+                        display(adjust(if (layoutDirection == View.LAYOUT_DIRECTION_RTL) -direction else direction))
+                    }
+                    true
+                }
+                setOnClickListener { display(adjust(1)) }
+            }
         }
 
     private fun text(value: String, size: Int, color: Int = ink, bold: Boolean = false) =

@@ -69,5 +69,35 @@ class ForegroundTimeTest {
         assertEquals(mapOf(day to mapOf("player" to 2_000L)), tracker.finish(start + 5_000))
     }
 
+    @Test fun sevenDaysSlideAcrossMondayAndKeepDaysMissingFromAndroidHistory() {
+        val monday = LocalDate.parse("2026-12-28")
+        val friday = monday.minusDays(3)
+        val cached = mapOf(monday.minusDays(6) to mapOf("player" to 9L), friday to mapOf("player" to 3L))
+        val mondayDays = activityDays(monday, monday, mapOf(monday to mapOf("store" to 4L))) {
+            cached[it].orEmpty()
+        }
+        val tuesday = monday.plusDays(1)
+        val tuesdayDays = activityDays(tuesday, tuesday, mapOf(tuesday to mapOf("player" to 5L))) {
+            mondayDays[it].orEmpty()
+        }
+
+        assertEquals((5L downTo -1L).map(monday::minusDays), tuesdayDays.keys.toList())
+        assertEquals(mapOf("player" to 3L), tuesdayDays[friday])
+        assertEquals(mapOf("store" to 4L), tuesdayDays[monday])
+        assertEquals(mapOf("player" to 5L), tuesdayDays[tuesday])
+    }
+
+    @Test fun prefersFreshMeasurementsAndRetainsTheWindowWhenNoEventsAreAvailable() {
+        val cached = mapOf(day.minusDays(1) to mapOf("player" to 3L), day to mapOf("player" to 4L))
+        val merged = activityDays(day, day.minusDays(1), mapOf(day to mapOf("store" to 5L))) {
+            cached[it].orEmpty()
+        }
+        val noEvents = activityDays(day, null, emptyMap()) { cached[it].orEmpty() }
+
+        assertEquals(emptyMap<String, Long>(), merged[day.minusDays(1)])
+        assertEquals(mapOf("store" to 5L), merged[day])
+        assertEquals(cached, noEvents.filterValues { it.isNotEmpty() })
+    }
+
     private fun instant(value: String) = Instant.parse(value).toEpochMilli()
 }

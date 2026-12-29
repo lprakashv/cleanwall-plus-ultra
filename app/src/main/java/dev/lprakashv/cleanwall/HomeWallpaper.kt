@@ -105,6 +105,8 @@ internal class HomeWallpaper(
             visibility = View.GONE
             setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE)
             setOnPreparedListener { player ->
+                // VideoView keeps the screen on by default. A wallpaper should allow the TV to idle.
+                player.setScreenOnWhilePlaying(false)
                 player.isLooping = true
                 player.setVolume(0f, 0f)
             }

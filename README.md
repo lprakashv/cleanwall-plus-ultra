@@ -102,22 +102,48 @@ Use Left and Right to browse a row and OK to open an app or widget action. Focus
 - Use Up and Down to move between the menu bar, widgets, Continue watching, Watch, and Utilities. Focus skips hidden and empty rows. Home remembers the last focused tile in each row.
 - On the Home screen, Back leaves the launcher open. When you open Clean Wall +Ultra from the Apps list, Back returns to the previous screen.
 - Open **Settings** to manage widgets or change the wallpaper, glass tint, or motion. Press Back in a submenu to return to its parent menu. Glass tint applies to Home and all Clean Wall +Ultra dialogs and menus, including App activity. Settings opens from the side so Home stays visible.
+- **Settings → Display** opens [brightness and picture controls](#brightness-and-sound). **Sound** lets you adjust media volume with Left and Right and open Android sound settings. The TV or audio output can limit volume control.
 - The status bar shows the logo, the local date and time, and an icon for the current time block. Weather refreshes every 15 minutes while Home is visible. Open-Meteo receives the city search or the selected city's coordinates.
 - The Weather card shows the current temperature, condition icon, today's high and low, and humidity on the left. A location pin marks the selected city. The forecast on the right shows the high and a condition icon for each upcoming day. Press OK and use Left or Right to see each day's condition, high and low, chance of rain or snow, and expected precipitation. The app omits zero or unavailable precipitation readings. Hold OK and choose **Configure widget** to change the city.
-- **Active time today** labels the busiest time block and shows its icon and duration. It compares the top two apps with their icons and bars. Each bar in the 7-day chart has a day initial below it. The local time blocks are Mornings (06:00–12:00), Daytime (12:00–18:00), Evenings (18:00–22:00), and Late nights (22:00–06:00).
+- **Active time today** labels the busiest time block and shows its icon and duration. It compares the top two apps with their icons and bars. The chart shows today and the previous six days. Each bar has a day initial below it. The local time blocks are Mornings (06:00–12:00), Daytime (12:00–18:00), Evenings (18:00–22:00), and Late nights (22:00–06:00).
 - Select **Active time today** to open App activity. Use Left or Right to choose a day. Press OK to browse apps with their icons and select one for its 7-day trend. Clean Wall +Ultra counts foreground time for other apps. It excludes locked and display-off time when Android reports those events.
+- Clean Wall +Ultra saves up to seven days of measured app totals on the TV. This keeps earlier totals available if Android removes the original events. A day shows no activity if neither source has data. Turning off Usage Access clears the saved totals the next time the widget refreshes.
+
+## Brightness and sound
+
+Open **Settings → Display**. Use Left or Right on **Brightness** to set a manual level. Press OK on **Dark theatre** for 20% or **Bright room** for 85%. Use **TV picture settings** for picture modes and other controls that the TV provides.
+
+Press OK on **Brightness schedule** to turn it on or off. Select a time block and use Left or Right to change its start hour, minute, and brightness. The start time uses the TV's local clock and supports five-minute steps. Each level stays active until the next start time, including across midnight. The default starts and levels are 06:00 at 55%, 12:00 at 80%, 18:00 at 35%, and 22:00 at 20%. Selecting a manual level or preset turns the schedule off.
+
+The schedule can apply while a streaming app is open. It does not wake the TV. Android 12 and later can delay a scheduled change. Returning to Home applies the current block. Clean Wall +Ultra selects Android's manual brightness mode if automatic brightness was enabled. A TV or player can override Android brightness during playback.
+
+Select **Allow brightness control** to grant access. If the TV has no permission screen, as on the tested OnePlus C00, connect with [ADB](#install-with-adb) and run the following command. Use `adb -s SERIAL` if multiple devices are connected.
+
+```sh
+adb shell appops set dev.lprakashv.cleanwall WRITE_SETTINGS allow
+```
+
+Return to **Display** to see the brightness controls. To revoke access, run the same command with `default` in place of `allow`.
+
+During playback, use the TV remote for volume and any picture or sound menu the TV provides. Use Home to open the launcher controls. Audio tracks and subtitles are available from the player when it supports them.
+
+On the OnePlus C00, this ADB command opens the TV's Picture panel over the current app. Netflix continued playing during the test. Press Back to close the panel.
+
+```sh
+adb shell am start -a com.android.settings.PICTURE_SETTINGS -p com.android.tv.settings
+```
 
 ## Continue watching
 
 Open **Settings → Continue watching → Show Continue watching** and allow TV listings access. Continue watching is off by default.
 
-- **App sources** uses all apps in the Watch row by default. Choose **Selected apps** to include specific apps from Watch. Press OK to turn a source on or off. Changes take effect immediately. Press Back to return to Home. Only apps that share Watch Next entries on this TV can supply titles.
+- **App sources** uses all apps in the Watch row by default. Press OK on an app to include or exclude it. Select **All Watch apps** to include every Watch app again, including apps you add later. Changes take effect immediately. Only apps that share Watch Next entries on this TV can supply titles.
 - Turn **Home row** and **Below each app** on or off independently. Both use the same app sources. The Home row shows up to ten recent titles and next episodes above Watch, with up to five per app. Home skips the row when no titles are available.
 - **Below each app** opens a list below the focused Watch app when you press Down and titles are available. The list can cover part of Utilities. The Utilities row stays in place. Press OK on a title to open it in the streaming app. Press Back or Up from the first title to return to the app tile. Press Left or Right from any title, or Down from the last title, to go to Utilities when that row is available.
 
-Both views show a progress bar when playback position and duration are available. Titles at 98% or more are hidden. Next episodes and titles without progress remain visible.
+Both views show a progress bar when playback position and duration are available. Continued titles below 5% or above 90% are hidden. Next episodes and titles without progress remain visible.
 
-The TV and streaming app control which entries, artwork, and playback links are available. The streaming app can require profile selection before it resumes a title. Clean Wall +Ultra reads the TV's local Watch Next entries when Home opens and checks for updates each minute while Home is visible. Artwork can load from the streaming app or its image server. Clean Wall +Ultra keeps entries and artwork in memory and saves only the layout, visibility, and app-source settings.
+Clean Wall +Ultra opens the streaming app before it opens the title, so Back can return to the app. The streaming app controls how the link opens and can require profile selection. The TV and streaming app control which entries, artwork, and playback links are available. Clean Wall +Ultra reads the TV's local Watch Next entries when Home opens and checks for updates each minute while Home is visible. Artwork can load from the streaming app or its image server. Clean Wall +Ultra keeps entries and artwork in memory and saves only the layout, visibility, and app-source settings.
 
 ## Running apps
 
@@ -134,6 +160,8 @@ Open **Settings → Wallpaper** to select a source, set the update frequency, or
 Select **Wikimedia online** to show **Media type** and **Category** in the same menu. Choose still photos or moving videos. To choose a category, enter a search term and select a result from Wikimedia. The default category is Landscapes. No account or API key is required. If an earlier version used NASA or Pixabay, the app selects Wikimedia online. Other saved source choices stay the same.
 
 Wikimedia stills come from community-featured pictures marked CC0. The app searches for featured CC0 videos first. If none fit the TV limits, it searches other CC0 videos in the selected category. Wikimedia does not provide a general Safe Search option. A category can have no suitable results. The app treats videos of 30 seconds or less as short. Videos are limited to 1080p; they loop without sound and may not loop seamlessly. Reduce motion shows a still frame. See [Wikimedia reuse guidance](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia) and [Art and media credits](#art-and-media-credits).
+
+Motion wallpapers allow the TV screensaver to start. If the screensaver does not start while the TV is idle, check its settings and turn off **Stay awake** in Android's **Developer options**. Streaming apps can keep the display on during playback.
 
 ### Storage and cleanup
 

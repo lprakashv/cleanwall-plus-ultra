@@ -43,15 +43,22 @@ class ContinueWatchingTest {
     }
 
     @Test
-    fun filtersAtNinetyEightPercentWithoutLosingNextEpisodesOrUnknownProgress() {
-        val almost = first.copy(link = "almost", position = 9799, duration = 10000)
-        val complete = first.copy(link = "complete", position = 9800, duration = 10000)
+    fun filtersOutsideProgressRangeWithoutLosingNextEpisodesOrUnknownProgress() {
+        val below = first.copy(link = "below", position = 499, duration = 10000)
+        val zero = first.copy(link = "zero", position = 0)
+        val minimum = first.copy(link = "minimum", position = 500, duration = 10000)
+        val maximum = first.copy(link = "maximum", position = 9000, duration = 10000)
+        val complete = first.copy(link = "complete", position = 9001, duration = 10000)
         val beyond = first.copy(link = "beyond", position = 120, duration = 100)
         val unknown = first.copy(link = "unknown", position = 99, duration = 0)
+        val missing = first.copy(link = "missing", position = -1)
         val next = second.copy(link = "next", position = 100, duration = 100)
         assertEquals(
-            listOf(almost, unknown, next),
-            ContinueWatching.select(sequenceOf(complete, beyond, almost, unknown, next), setOf("first", "second"))
+            listOf(minimum, maximum, unknown, missing, next),
+            ContinueWatching.select(
+                sequenceOf(zero, below, complete, beyond, minimum, maximum, unknown, missing, next),
+                setOf("first", "second")
+            )
         )
     }
 }
